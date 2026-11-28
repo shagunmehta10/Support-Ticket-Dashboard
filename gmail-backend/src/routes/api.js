@@ -162,7 +162,7 @@ router.get("/messages", requireAuth, async (req, res) => {
 // or tickets would end up with duplicate calendar entries.
 router.post("/messages/fetch", requireAuth, async (req, res) => {
   try {
-    const result = await fetchAndAnalyzeMessages(req.user._id);
+    const result = await fetchAndAnalyzeMessages(req.user._id, { fullInbox: true });
 
     res.send({
       count: result.length,

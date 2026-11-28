@@ -226,11 +226,11 @@ function getHeader(headers, name) {
 
 /*
 |--------------------------------------------------------------------------
-| Fetch unread Gmail messages and create tickets
+| Fetch all Gmail inbox messages and create tickets
 |--------------------------------------------------------------------------
 */
 
-export async function fetchAndAnalyzeMessages(userId) {
+export async function fetchAndAnalyzeMessages(userId, { fullInbox = false } = {}) {
   const user = await User.findById(userId);
 
   if (!user) {
@@ -245,24 +245,42 @@ export async function fetchAndAnalyzeMessages(userId) {
 
   const gmail = await getGmailClient(user);
 
-  const listResponse =
-    await gmail.users.messages.list({
+  // Full import for the manual Fetch button; recent-only checks for automatic sync.
+  const gmailMessages = [];
+
+  if (fullInbox) {
+    let nextPageToken;
+    do {
+      const listResponse = await gmail.users.messages.list({
+        userId: "me",
+        q: "in:inbox",
+        maxResults: 500,
+        ...(nextPageToken ? { pageToken: nextPageToken } : {}),
+      });
+      gmailMessages.push(...(listResponse.data.messages || []));
+      nextPageToken = listResponse.data.nextPageToken;
+    } while (nextPageToken);
+  } else {
+    const listResponse = await gmail.users.messages.list({
       userId: "me",
-      q: "is:unread newer_than:1d",
-      maxResults: 3,
+      q: "in:inbox newer_than:2d",
+      maxResults: 100,
     });
+    gmailMessages.push(...(listResponse.data.messages || []));
+  }
 
-  const gmailMessages =
-    listResponse.data.messages || [];
-
-  console.log(
-    `Gmail returned ${gmailMessages.length} unread messages`
-  );
-
+  console.log(`Gmail returned ${gmailMessages.length} inbox messages`);
   const results = [];
 
   for (const gmailMessage of gmailMessages) {
     try {
+      const alreadySaved = await Message.exists({
+        gmailMessageId: gmailMessage.id,
+        userId,
+      });
+
+      if (alreadySaved) continue;
+
       const messageResponse =
         await gmail.users.messages.get({
           userId: "me",
@@ -669,10 +687,4 @@ Return ONLY the rewritten response text. Do not wrap in markdown quotes or code 
   }
 
   return text.trim();
-}
-
-
-
-
-
-
+}
