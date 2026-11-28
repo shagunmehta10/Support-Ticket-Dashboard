@@ -1,6 +1,7 @@
-import { extractDeadline } from "../services/ticketIntelligenceService.js";
+﻿import { extractDeadline } from "../services/ticketIntelligenceService.js";
 import { createCalendarDeadline } from "../services/calendarService.js";
 import express from "express";
+import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import { User } from "../models/user.js";
 import { Message } from "../models/message.js";
@@ -15,31 +16,41 @@ const router = express.Router();
 
 const requireAuth = async (req, res, next) => {
   try {
-    if (!req.session?.userId) {
-      return res.status(401).send({
-        error: "Not authenticated",
-      });
+    const authorization = req.headers.authorization || "";
+    const token = authorization.startsWith("Bearer ")
+      ? authorization.slice(7)
+      : "";
+
+    if (!token || !process.env.JWT_SECRET) {
+      return res.status(401).send({ error: "Not authenticated" });
     }
 
-    const user = await User.findById(req.session.userId);
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    if (!user) {
-      return res.status(401).send({
-        error: "Not authenticated",
-      });
+    if (
+      decoded.type !== "gmail" ||
+      !decoded.sub ||
+      !decoded.supportAccountId
+    ) {
+      return res.status(401).send({ error: "Invalid login session" });
+    }
+
+    const user = await User.findById(decoded.sub);
+
+    if (
+      !user ||
+      !user.supportAccountId ||
+      user.supportAccountId.toString() !== decoded.supportAccountId
+    ) {
+      return res.status(401).send({ error: "Gmail account is not linked to this account" });
     }
 
     req.user = user;
     next();
   } catch (error) {
-    console.error("Auth error:", error);
-
-    return res.status(500).send({
-      error: "Authentication error",
-    });
+    return res.status(401).send({ error: "Invalid or expired login session" });
   }
 };
-
 const findUserMessage = async (idParam, userId) => {
   if (!idParam) return null;
   const cleanId = String(idParam).replace(/^TICKET-/, "").trim();
@@ -459,7 +470,7 @@ router.post("/messages/:id/send-reply", requireAuth, async (req, res) => {
 
 // Generate AI reply draft
 
-router.post("/assistant", async (req, res) => {
+router.post("/assistant", requireAuth, async (req, res) => {
   try {
     const { question } = req.body;
 
@@ -545,27 +556,3 @@ router.post("/assistant/create-deadline", requireAuth, async (req,res)=>{
 });
 
 export { router as apiRouter };
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-

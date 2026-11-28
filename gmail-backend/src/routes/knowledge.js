@@ -1,7 +1,39 @@
 ﻿import express from "express";
+import jwt from "jsonwebtoken";
+import { SupportAccount } from "../models/supportAccount.js";
 import { KnowledgeArticle } from "../models/knowledgeArticle.js";
 
 const router = express.Router();
+// Require a valid SupportHub account
+const requireSupportAuth = async (req, res, next) => {
+  try {
+    const authorization = req.headers.authorization || "";
+    const token = authorization.startsWith("Bearer ")
+      ? authorization.slice(7)
+      : "";
+
+    if (!token || !process.env.JWT_SECRET) {
+      return res.status(401).send({ error: "Not authenticated" });
+    }
+
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+
+    if (decoded.type !== "support" || !decoded.sub) {
+      return res.status(401).send({ error: "Invalid login session" });
+    }
+
+    const account = await SupportAccount.findById(decoded.sub);
+
+    if (!account) {
+      return res.status(401).send({ error: "SupportHub account not found" });
+    }
+
+    req.supportAccount = account;
+    next();
+  } catch (error) {
+    return res.status(401).send({ error: "Invalid or expired login session" });
+  }
+};
 
 const sampleArticles = [
   {
@@ -49,7 +81,7 @@ const sampleArticles = [
 ];
 
 // Seed knowledge base if empty (safe: never overwrites existing articles)
-router.post("/seed", async (req, res) => {
+router.post("/seed", requireSupportAuth, async (req, res) => {
   try {
     const count = await KnowledgeArticle.countDocuments();
     if (count > 0) {
@@ -74,7 +106,7 @@ router.post("/seed", async (req, res) => {
 });
 
 // Search knowledge base articles (case-insensitive search on title, content, category, tags)
-router.get("/search", async (req, res) => {
+router.get("/search", requireSupportAuth, async (req, res) => {
   try {
     const query = String(req.query.q || "").trim();
 
@@ -109,7 +141,7 @@ router.get("/search", async (req, res) => {
 });
 
 // List all knowledge base articles
-router.get("/articles", async (req, res) => {
+router.get("/articles", requireSupportAuth, async (req, res) => {
   try {
     const category = req.query.category;
     const filter =

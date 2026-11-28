@@ -1,103 +1,126 @@
-import { createAuthClient } from "@neondatabase/neon-js/auth";
+﻿const API =
+  import.meta.env.VITE_API_URL ||
+  "https://support-ticket-dashboard.onrender.com";
 
-const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
+const TOKEN_KEY = "supportAuthToken";
+const USER_KEY = "supportUser";
 
-let authClientInstance: any = null;
+async function request(path: string, options: RequestInit = {}) {
+  const response = await fetch(`${API}${path}`, {
+    ...options,
+    headers: {
+      "Content-Type": "application/json",
+      ...(options.headers || {}),
+    },
+  });
 
-if (authUrl) {
-  try {
-    authClientInstance = createAuthClient(authUrl);
-  } catch (err) {
-    console.warn("Failed to initialize Neon Auth client, falling back to mock:", err);
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || "Authentication request failed");
   }
+
+  return data;
 }
 
-if (!authClientInstance) {
-  console.warn("Neon Auth is running in mock/demo mode since VITE_NEON_AUTH_URL is not configured.");
-  
-  // Custom mock client for localStorage-backed simulation
-  const usersKey = "mock_users";
-  const sessionKey = "mock_session";
-  const legacyUserKey = "mock_user";
+export const authClient = {
+  signUp: {
+    email: async ({
+      name,
+      email,
+      password,
+    }: {
+      name: string;
+      email: string;
+      password: string;
+    }) => {
+      try {
+        const data = await request("/auth/register", {
+          method: "POST",
+          body: JSON.stringify({ name, email, password }),
+        });
 
-  function readMockUsers() {
-    try {
-      const users = localStorage.getItem(usersKey);
-      return users ? JSON.parse(users) : {};
-    } catch {
-      return {};
-    }
-  }
+        return { data, error: null };
+      } catch (error) {
+        return { data: null, error };
+      }
+    },
+  },
 
-  function writeMockUsers(users: Record<string, any>) {
-    localStorage.setItem(usersKey, JSON.stringify(users));
-  }
+  signIn: {
+    email: async ({
+      email,
+      password,
+    }: {
+      email: string;
+      password: string;
+    }) => {
+      try {
+        const data = await request("/auth/login", {
+          method: "POST",
+          body: JSON.stringify({ email, password }),
+        });
 
-  authClientInstance = {
-    signUp: {
-      email: async ({ email, password, name }: any) => {
-        const normalizedEmail = String(email || "").trim().toLowerCase();
+        localStorage.setItem(TOKEN_KEY, data.token);
+        localStorage.setItem(USER_KEY, JSON.stringify(data.user));
 
-        if (!normalizedEmail || !password) {
-          return { error: { message: "Email and password are required" } };
-        }
-
-        const users = readMockUsers();
-
-        if (users[normalizedEmail]) {
-          return { error: { message: "An account already exists for this email" } };
-        }
-
-        users[normalizedEmail] = {
-          email: normalizedEmail,
-          name: name || normalizedEmail.split("@")[0],
-          password,
+        return {
+          data: {
+            session: {
+              token: data.token,
+              user: data.user,
+            },
+            user: data.user,
+          },
+          error: null,
         };
-
-        writeMockUsers(users);
-        localStorage.setItem(
-          legacyUserKey,
-          JSON.stringify({ email: normalizedEmail, name: users[normalizedEmail].name })
-        );
-
-        return { data: { success: true }, error: null };
+      } catch (error) {
+        return { data: null, error };
       }
     },
-    signIn: {
-      email: async ({ email, password }: any) => {
-        const normalizedEmail = String(email || "").trim().toLowerCase();
-        const users = readMockUsers();
-        const mockUser = users[normalizedEmail];
+  },
 
-        if (mockUser && mockUser.password === password) {
-          const sessionUser = {
-            email: mockUser.email,
-            name: mockUser.name,
-          };
+  getSession: async () => {
+    const token = localStorage.getItem(TOKEN_KEY);
 
-          localStorage.setItem(sessionKey, JSON.stringify(sessionUser));
-          localStorage.setItem(legacyUserKey, JSON.stringify(sessionUser));
-          return { data: { session: { user: sessionUser } }, error: null };
-        }
-
-        return { error: { message: "Invalid email or password" } };
-      }
-    },
-    getSession: async () => {
-      const sessionStr = localStorage.getItem(sessionKey);
-      const user = sessionStr ? JSON.parse(sessionStr) : null;
-
-      if (user) {
-        return { data: { session: { user } }, error: null };
-      }
-
-      return { data: null, error: null };
-    },
-    signOut: async () => {
-      localStorage.removeItem(sessionKey);
-      return { data: { success: true }, error: null };
+    if (!token) {
+      return { data: { session: null, user: null }, error: null };
     }
-  };
-}
 
-export const authClient = authClientInstance;
+    try {
+      const data = await request("/auth/me", {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+      });
+
+      localStorage.setItem(USER_KEY, JSON.stringify(data.user));
+
+      return {
+        data: {
+          session: {
+            token,
+            user: data.user,
+          },
+            user: data.user,
+        },
+        error: null,
+      };
+    } catch (error) {
+      localStorage.removeItem(TOKEN_KEY);
+      localStorage.removeItem(USER_KEY);
+
+      return { data: { session: null, user: null }, error };
+    }
+  },
+
+  signOut: async () => {
+    localStorage.removeItem(TOKEN_KEY);
+    localStorage.removeItem(USER_KEY);
+    localStorage.removeItem("gmailAuthToken");
+    localStorage.removeItem("gmailConnected");
+    localStorage.removeItem("gmailEmail");
+
+    return { error: null };
+  },
+};

@@ -1,4 +1,4 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
 
@@ -178,7 +178,7 @@ export default function GmailInbox() {
           >
             {fetching
               ? "Analyzing..."
-              : "âœ¦ Fetch & Analyze Gmail"}
+              : " Fetch & Analyze Gmail"}
           </button>
 
           <button
@@ -186,7 +186,7 @@ export default function GmailInbox() {
             onClick={loadMessages}
             disabled={loading}
           >
-            â†» Refresh
+             Refresh
           </button>
         </div>
       </div>
@@ -362,7 +362,7 @@ export default function GmailInbox() {
           {!selected ? (
             <div className="gmail-empty-detail">
               <div className="gmail-empty-icon">
-                âœ‰
+
               </div>
 
               <h2>Select an email</h2>
@@ -458,6 +458,3 @@ export default function GmailInbox() {
     </div>
   );
 }
-
-
-

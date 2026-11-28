@@ -1,4 +1,4 @@
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 
 const UserSchema = new mongoose.Schema(
   {
@@ -7,6 +7,12 @@ const UserSchema = new mongoose.Schema(
     accessToken: { type: String, required: true },
     refreshToken: { type: String, required: true },
     tokenExpiry: { type: Number, required: true },
+    supportAccountId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "SupportAccount",
+      default: null,
+      index: true,
+    },
   },
   { timestamps: true },
 );

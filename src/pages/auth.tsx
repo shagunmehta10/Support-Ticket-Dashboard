@@ -225,7 +225,7 @@ export default function Auth() {
           <div className="summary-item-row">
             <div>
               <span>Authentication</span>
-              <strong>Neon Auth</strong>
+              <strong>SupportHub Account</strong>
             </div>
 
             <div>
@@ -250,6 +250,3 @@ export default function Auth() {
     </div>
   );
 }
-
-
-

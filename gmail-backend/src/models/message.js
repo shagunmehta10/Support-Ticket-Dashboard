@@ -1,11 +1,10 @@
-import mongoose from "mongoose";
+﻿import mongoose from "mongoose";
 
 const messageSchema = new mongoose.Schema(
   {
     gmailMessageId: {
       type: String,
       required: true,
-      unique: true,
       index: true,
     },
 
@@ -212,7 +211,6 @@ const messageSchema = new mongoose.Schema(
   },
 );
 
+messageSchema.index({ userId: 1, gmailMessageId: 1 }, { unique: true });
+
 export const Message = mongoose.model("Message", messageSchema);
-
-
-

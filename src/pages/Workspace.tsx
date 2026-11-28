@@ -2,7 +2,7 @@ import { type CSSProperties, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { authClient } from "../lib/auth";
 
-const API = import.meta.env.VITE_API_URL || "http://localhost:5000";
+const API = import.meta.env.VITE_API_URL || "https://support-ticket-dashboard.onrender.com";
 async function requestNotificationPermission() {
 
   if (!("Notification" in window)) {
@@ -1434,12 +1434,37 @@ function Workspace() {
     }
   }
 
-  function connectGmail() {
-    const redirectUrl =
-      `${window.location.origin}/#/dashboard`;
+async function connectGmail() {
+    const supportToken = localStorage.getItem("supportAuthToken");
 
-    window.location.href =
-      `${API}/auth/google?redirect=${encodeURIComponent(redirectUrl)}`;
+    if (!supportToken) {
+      alert("Please sign in to SupportHub first.");
+      return;
+    }
+
+    try {
+      const redirect = `${window.location.origin}/#/dashboard`;
+
+      const response = await fetch(`${API}/auth/google`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${supportToken}`,
+        },
+        body: JSON.stringify({ redirect }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok || !data.url) {
+        throw new Error(data.error || "Unable to connect Gmail.");
+      }
+
+      window.location.href = data.url;
+    } catch (error: any) {
+      console.error("Gmail connection error:", error);
+      alert(error?.message || "Unable to connect Gmail. Please try again.");
+    }
   }
 
   function createTicket(
@@ -2149,7 +2174,7 @@ function showAlerts() {
 
                   <div>
                     <h1>
-                      {greeting}, {displayName}! <span aria-hidden="true">👋</span>
+                      {greeting}, {displayName}!
                     </h1>
                     <p>
                       Here's what's happening with your support operations today.
@@ -2190,7 +2215,7 @@ function showAlerts() {
                       title="More options"
                       onClick={openProfileSettings}
                     >
-                      <span aria-hidden="true">⌄</span>
+                      <span aria-hidden="true"></span>
                     </button>
                   </div>
 
@@ -2198,7 +2223,7 @@ function showAlerts() {
                     className="primary-button dashboard-open-gmail"
                     onClick={() => setActive("Gmail Analyzer")}
                   >
-                    Open Gmail <span aria-hidden="true">↗</span>
+                    Open Gmail <span aria-hidden="true"></span>
                   </button>
                 </div>
               </div>
@@ -2257,7 +2282,7 @@ function showAlerts() {
                       className="text-button dashboard-view-all"
                       onClick={() => setActive("Tickets")}
                     >
-                      View all <span aria-hidden="true">→</span>
+                      View all <span aria-hidden="true"></span>
                     </button>
                   </div>
 
@@ -2329,7 +2354,7 @@ function showAlerts() {
                       className="primary-button full"
                       onClick={() => setActive("Gmail Analyzer")}
                     >
-                      Open Gmail Analyzer <span aria-hidden="true">→</span>
+                      Open Gmail Analyzer <span aria-hidden="true"></span>
                     </button>
                   </article>
 
@@ -2378,7 +2403,7 @@ function showAlerts() {
 
                   <article className="dashboard-card dashboard-side-card dashboard-calendar-card">
                     <div className="dashboard-side-heading">
-                      <div className="ai-symbol" aria-hidden="true">📅</div>
+                      <div className="ai-symbol" aria-hidden="true"></div>
                       <div>
                         <h2>Google Calendar</h2>
                         <p>Every AI-detected event synced to your calendar.</p>
@@ -2451,7 +2476,7 @@ function showAlerts() {
                       className="primary-button full"
                       onClick={() => openGoogleCalendar()}
                     >
-                      Open Google Calendar <span aria-hidden="true">→</span>
+                      Open Google Calendar <span aria-hidden="true"></span>
                     </button>
                   </article>
 
@@ -2471,7 +2496,7 @@ function showAlerts() {
                       className="primary-button full"
                       onClick={() => setActive("AI Assistant")}
                     >
-                      <span aria-hidden="true">✣</span> AI Support
+                      <span aria-hidden="true"></span> AI Support
                     </button>
                   </article>
 
@@ -2497,7 +2522,7 @@ function showAlerts() {
 
                   <article className="dashboard-card dashboard-side-card dashboard-deadline-card">
                     <div className="dashboard-side-heading">
-                      <div className="ai-symbol ai-symbol-warning">⏰</div>
+                      <div className="ai-symbol ai-symbol-warning"></div>
                       <div>
                         <h2>Deadline Monitor</h2>
                         <p>Tickets closest to their response deadline.</p>
@@ -2562,7 +2587,7 @@ function showAlerts() {
                               className="text-button"
                               onClick={() => setActive("Tickets")}
                             >
-                              Review →
+                              Review
                             </button>
                           </div>
                         ))}
@@ -2720,7 +2745,7 @@ function showAlerts() {
               className="text-button calendar-open-btn"
               onClick={() => openGoogleCalendar(event.calendarEventLink)}
             >
-              Open in Google Calendar ↗
+              Open in Google Calendar
             </button>
           )}
         </div>
@@ -2757,7 +2782,7 @@ function showAlerts() {
         : "Replies require a Gmail-backed ticket with a valid sender email"
     }
   >
-    {replyState?.loading ? "Generating..." : "✣ AI Suggested Reply"}
+    {replyState?.loading ? "Generating..." : " AI Suggested Reply"}
   </button>
 </div>
 
@@ -3750,7 +3775,7 @@ function showAlerts() {
               {/* Chat history / loading / error feed or Welcome panel */}
               {assistantSentQuestion || assistantLoading || assistantError || assistantAnswer ? (
                 <div className="assistant-chat-panel">
-                  
+
                   {/* Sent Question */}
                   {assistantSentQuestion && (
                     <div className="chat-message user-chat-message">
@@ -3784,7 +3809,7 @@ function showAlerts() {
                   {assistantError && (
                     <div className="chat-message assistant-chat-message">
                       <div className="chat-avatar assistant-avatar-chat error-avatar">
-                        ⚠️
+
                       </div>
                       <div className="chat-bubble assistant-bubble error-bubble">
                         <p className="assistant-error-text">{assistantError}</p>
@@ -3816,7 +3841,7 @@ function showAlerts() {
                           {renderAssistantAnswer(assistantAnswer)}
                         </div>
                         {/* Reset / New Chat Button */}
-                        <button 
+                        <button
                           className="new-chat-reset-btn"
                           onClick={() => {
                             setAssistantQuestion("");
@@ -3836,7 +3861,7 @@ function showAlerts() {
               ) : (
                 /* Initial Welcome & Suggestion Cards Panel */
                 <div className="assistant-welcome-panel">
-                  
+
                   <div className="assistant-welcome-icon-box">
                     <svg viewBox="0 0 24 24" width="36" height="36" fill="none" stroke="#599345" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 3c0 4.5 1.5 6 6 6-4.5 0-6 1.5-6 6 0-4.5-1.5-6-6-6 4.5 0 6-1.5 6-6z" fill="#eaf4e8" />
@@ -3852,8 +3877,8 @@ function showAlerts() {
 
               {/* Suggestion cards always visible below the feed or welcome message */}
               <div className="assistant-suggestion-grid" style={{ marginBottom: "20px" }}>
-                
-                <div 
+
+                <div
                   className="assistant-suggestion-card"
                   onClick={() => {
                     const q = "Analyse the recent 5 tickets";
@@ -3869,7 +3894,7 @@ function showAlerts() {
                   </div>
                 </div>
 
-                <div 
+                <div
                   className="assistant-suggestion-card"
                   onClick={() => {
                     const q = "Analyse high priority tickets";
@@ -3885,7 +3910,7 @@ function showAlerts() {
                   </div>
                 </div>
 
-                <div 
+                <div
                   className="assistant-suggestion-card"
                   onClick={() => {
                     const q = "Summarize the most frequent tickets";
@@ -3922,7 +3947,7 @@ function showAlerts() {
                 </div>
                 <div className="chat-input-footer-row">
                   <div /> {/* Left empty space placeholder */}
-                  <button 
+                  <button
                     className="submit-arrow-btn"
                     onClick={() => askAssistant()}
                     disabled={assistantLoading || !assistantQuestion.trim()}
@@ -3963,8 +3988,8 @@ function showAlerts() {
                     onClick={toggleTheme}
                     title={`Switch to ${theme === "dark" ? "Light" : "Dark"} Mode`}
                   >
-                    <span className="theme-opt light-opt">☀️ Light</span>
-                    <span className="theme-opt dark-opt">🌙 Dark</span>
+                    <span className="theme-opt light-opt"> Light</span>
+                    <span className="theme-opt dark-opt">Dark</span>
                     <span className="theme-slider" />
                   </button>
                 </div>
@@ -4189,46 +4214,3 @@ function showAlerts() {
 }
 
 export default Workspace;
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
